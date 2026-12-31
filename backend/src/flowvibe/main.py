@@ -46,7 +46,7 @@ async def run_workflow(request: RunRequest):
 async def stream_workflow(request: RunRequest):
     async def events():
         async for event in engine.run(request.workflow):
-            yield f"data: {json.dumps(event.model_dump())}\\n\\n"
+            yield f"data: {json.dumps(event.model_dump())}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={
         "Cache-Control": "no-cache",

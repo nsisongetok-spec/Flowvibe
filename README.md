@@ -39,6 +39,7 @@ Frontend: http://localhost:5173
 - React Flow canvas with node creation, typed connections, inspector, JSON import/export, and browser-local autosave
 - Text utility nodes for exercising the execution engine
 - ComfyUI image-generation adapter using the real ComfyUI `/prompt`, `/history`, and `/view` APIs
+- Replicate Seedance 2.6 Flash video node for 4–30 second MP4 generation with native synchronized dialogue/audio
 
 ## Real image generation with ComfyUI
 1. Start ComfyUI locally and make sure its HTTP server is reachable (default: `http://127.0.0.1:8188`).
@@ -50,17 +51,25 @@ Frontend: http://localhost:5173
 
 The ComfyUI adapter currently targets the standard built-in nodes: CheckpointLoaderSimple, CLIPTextEncode, EmptyLatentImage, KSampler, VAEDecode, and SaveImage. A compatible checkpoint must be installed in ComfyUI.
 
+## Real video generation with Replicate
+1. Create a Replicate account and generate an API token.
+2. Set `REPLICATE_API_TOKEN` in the backend environment. Keep this token on the server; never put it in frontend variables or commit it to Git.
+3. Restart the backend. The provider status endpoint reports whether the token is configured.
+4. Add a **Text Prompt** node and a **Replicate Video** node, then connect the text output to the video prompt input, or enter the full production prompt directly in the video node.
+5. Run the workflow. FlowVibe submits a real prediction to `bytedance/seedance-2.6-flash`, waits for completion, and displays the returned MP4 in the video node. The node defaults to 30 seconds, 720p, 16:9, with synchronized generated audio enabled.
+
+Seedance 2.6 Flash supports 4–30 second clips and dialogue in quoted text, with generated lip movement and audio. Generation is a paid Replicate API operation; check the current model pricing before running. If the token is missing or the provider fails, FlowVibe reports the error rather than displaying a placeholder video.
+
 ## Workflow files and local autosave
 - Use **Export** to download a portable JSON workflow file.
 - Use **Import** to restore a previously exported FlowVibe workflow.
 - The current canvas is also autosaved in the browser's local storage. This is per-browser/per-device and is not cloud sync; clearing browser site data removes the local copy. Export important workflows for backup or transfer.
 
 ## Roadmap
-1. Hosted GPU adapters (Modal, RunPod, Replicate)
-2. Durable server-side workflow/run persistence and shareable workflow URLs
-3. Form Mode and advanced node settings
-4. Sandboxed custom-node workers and resource limits
-5. Audio/video provider integration, lip-sync, and end-to-end media tests
+1. Durable server-side workflow/run persistence and shareable workflow URLs
+2. Form Mode and advanced node settings
+3. Sandboxed custom-node workers and resource limits
+4. Additional hosted GPU providers and media nodes
 
 ## Security
 Custom nodes are not arbitrary trusted Python plugins. Any future custom-node worker must run in an isolated process/container with resource limits and an explicit allowlist. Do not expose the API publicly without authentication and deployment hardening.

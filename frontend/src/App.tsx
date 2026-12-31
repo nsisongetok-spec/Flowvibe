@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactFlow, Background, Controls, MiniMap, addEdge, useEdgesState, useNodesState,
   Handle, Position, type Connection, type NodeProps, type Node
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Activity, Boxes, Braces, ChevronDown, CircleHelp, Cloud, Cpu, FilePlus2, Image, Play, Plus, Save, Settings2, Sparkles, Type, Workflow } from 'lucide-react'
+import { Activity, Boxes, Braces, ChevronDown, CircleHelp, Cloud, Cpu, FilePlus2, Image, Play, Plus, Save, Settings2, Sparkles, Type, Upload, Workflow } from 'lucide-react'
 
 type FlowData = { label: string; detail?: string; prompt?: string; result?: string; imageUrl?: string; tone?: string }
 type FlowNode = Node<FlowData>
@@ -41,8 +41,29 @@ export default function App() {
   const [runProgress, setRunProgress] = useState(0)
   const [runMessage, setRunMessage] = useState('Run your graph to see node-by-node progress here.')
   const [workflowName, setWorkflowName] = useState('Untitled workflow')
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false)
+  const importInput = useRef<HTMLInputElement>(null)
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   const selectedNode = useMemo(() => nodes.find(n => n.id === selected), [nodes, selected])
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('flowvibe.workspace.v1')
+      if (saved) {
+        const parsed = JSON.parse(saved) as { name?: string; nodes?: FlowNode[]; edges?: typeof initialEdges }
+        if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+          setNodes(parsed.nodes)
+          setEdges(parsed.edges)
+          if (typeof parsed.name === 'string') setWorkflowName(parsed.name)
+        }
+      }
+    } catch { localStorage.removeItem('flowvibe.workspace.v1') }
+    setWorkspaceLoaded(true)
+  }, [setEdges, setNodes])
+
+  useEffect(() => {
+    if (workspaceLoaded) localStorage.setItem('flowvibe.workspace.v1', JSON.stringify({ name: workflowName, nodes, edges }))
+  }, [edges, nodes, workflowName, workspaceLoaded])
 
   useEffect(() => {
     const apiUrl = import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'
@@ -101,16 +122,32 @@ export default function App() {
     } finally { setRunning(false) }
   }
   const save = () => {
-    const file = new Blob([JSON.stringify({ name: workflowName, nodes, edges }, null, 2)], { type: 'application/json' })
+    const file = new Blob([JSON.stringify({ version: 1, id: 'flowvibe-workflow', name: workflowName, nodes, edges }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(file)
-    const a = document.createElement('a'); a.href = url; a.download = 'flowvibe-workflow.json'; a.click(); URL.revokeObjectURL(url)
+    const a = document.createElement('a'); a.href = url; a.download = `${workflowName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'flowvibe-workflow'}.json`; a.click(); URL.revokeObjectURL(url)
+  }
+  const loadWorkflow = async (file?: File) => {
+    if (!file) return
+    try {
+      const parsed = JSON.parse(await file.text()) as { name?: string; nodes?: FlowNode[]; edges?: typeof initialEdges }
+      if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges) || !parsed.nodes.every(n => typeof n.id === 'string' && n.position && n.data) || !parsed.edges.every(e => typeof e.source === 'string' && typeof e.target === 'string')) {
+        throw new Error('This file is not a valid FlowVibe workflow export.')
+      }
+      setNodes(parsed.nodes)
+      setEdges(parsed.edges)
+      setWorkflowName(typeof parsed.name === 'string' ? parsed.name : 'Imported workflow')
+      setSelected(parsed.nodes[0]?.id ?? null)
+      setRunProgress(0)
+      setRunMessage('Workflow imported and ready to run.')
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'Could not import workflow.') }
+    if (importInput.current) importInput.current.value = ''
   }
 
   return <main className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flow<span className="brand-accent">vibe</span></span><span className="version">BETA</span></div>
       <div className="project-name"><input value={workflowName} onChange={e => setWorkflowName(e.target.value)} aria-label="Workflow name"/><ChevronDown size={14}/></div>
-      <div className="top-actions"><span className={`connection ${apiStatus}`}><i/> API {apiStatus}</span><button className="quiet-btn" onClick={save}><Save size={15}/> Export</button><button className="run-btn" onClick={run} disabled={running}><Play size={14} fill="currentColor"/>{running ? 'Running…' : 'Run workflow'}</button></div>
+      <div className="top-actions"><span className={`connection ${apiStatus}`}><i/> API {apiStatus}</span><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e => void loadWorkflow(e.target.files?.[0])}/><button className="quiet-btn" onClick={() => importInput.current?.click()}><Upload size={15}/> Import</button><button className="quiet-btn" onClick={save}><Save size={15}/> Export</button><button className="run-btn" onClick={run} disabled={running}><Play size={14} fill="currentColor"/>{running ? 'Running…' : 'Run workflow'}</button></div>
     </header>
     <div className="workspace">
       <aside className="sidebar">

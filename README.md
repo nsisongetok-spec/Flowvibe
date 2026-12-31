@@ -8,7 +8,6 @@ FlowVibe is an open-source, ComfyUI-inspired visual workflow studio for composin
 - Frontend: React, TypeScript, Vite, @xyflow/react, Tailwind CSS
 - Backend: Python 3.11+, FastAPI, Pydantic
 - Execution: validated JSON DAG, async run events, pluggable node registry
-- Persistence: SQLite (initial local implementation)
 - Deployment: Docker Compose
 
 ## Quick start
@@ -36,7 +35,7 @@ Frontend: http://localhost:5173
 ## Current capabilities
 - Typed workflow and node contracts
 - DAG validation (missing nodes, invalid handles, cycles)
-- Async execution engine with progress events and dependency-aware in-memory caching
+- Async execution engine with streamed Server-Sent Events (SSE) progress and dependency-aware in-memory caching
 - React Flow canvas with node creation, typed connections, inspector, and workflow JSON export
 - Text utility nodes for exercising the execution engine
 - ComfyUI image-generation adapter using the real ComfyUI `/prompt`, `/history`, and `/view` APIs

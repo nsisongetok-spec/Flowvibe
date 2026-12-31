@@ -1,6 +1,7 @@
 from typing import Any
 from .engine import NodeRegistry
 from .models import NodeDefinition, Port
+from .providers.comfyui import ComfyUIProvider
 
 
 def build_registry() -> NodeRegistry:
@@ -9,6 +10,7 @@ def build_registry() -> NodeRegistry:
         "text.prompt": NodeDefinition(type="text.prompt", label="Text Prompt", category="Input", outputs=[Port(id="text", label="Text", data_type="text")]),
         "text.uppercase": NodeDefinition(type="text.uppercase", label="Uppercase", category="Text", inputs=[Port(id="text", label="Text", data_type="text")], outputs=[Port(id="text", label="Text", data_type="text")]),
         "text.preview": NodeDefinition(type="text.preview", label="Text Preview", category="Output", inputs=[Port(id="text", label="Text", data_type="text")]),
+        "image.comfyui": NodeDefinition(type="image.comfyui", label="ComfyUI Image", category="Generation", inputs=[Port(id="prompt", label="Prompt", data_type="text"), Port(id="negative_prompt", label="Negative prompt", data_type="text")], outputs=[Port(id="image", label="Image", data_type="image")]),
     }
 
     async def prompt(data: dict[str, Any], _: dict[str, Any]) -> dict[str, Any]:
@@ -23,4 +25,11 @@ def build_registry() -> NodeRegistry:
     registry.register("text.prompt", prompt)
     registry.register("text.uppercase", uppercase)
     registry.register("text.preview", preview)
+
+    comfyui = ComfyUIProvider()
+
+    async def generate_image(data: dict[str, Any], _: dict[str, Any]) -> dict[str, Any]:
+        return await comfyui.generate_image(data)
+
+    registry.register("image.comfyui", generate_image)
     return registry

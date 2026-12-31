@@ -1,0 +1,106 @@
+import { useCallback, useMemo, useState } from 'react'
+import {
+  ReactFlow, Background, Controls, MiniMap, addEdge, useEdgesState, useNodesState,
+  Handle, Position, type Connection, type NodeProps, type Node
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+import { Activity, Boxes, Braces, ChevronDown, CircleHelp, Cloud, Cpu, FilePlus2, Image, Play, Plus, Save, Settings2, Sparkles, Type, Workflow } from 'lucide-react'
+
+type FlowData = { label: string; detail?: string; prompt?: string; result?: string; tone?: string }
+type FlowNode = Node<FlowData>
+
+function StudioNode({ data, selected }: NodeProps<FlowNode>) {
+  const Icon = data.tone === 'output' ? Image : data.tone === 'text' ? Type : Sparkles
+  return <div className={`flow-node ${selected ? 'selected' : ''}`}>
+    <Handle type="target" position={Position.Left} className="port" />
+    <div className="node-heading"><span className="node-icon"><Icon size={15}/></span><span>{data.label}</span><span className="node-menu">···</span></div>
+    <div className="node-detail">{data.detail}</div>
+    {data.prompt && <div className="node-prompt">{data.prompt}</div>}
+    {data.result && <div className="node-result">{data.result}</div>}
+    <Handle type="source" position={Position.Right} className="port" />
+  </div>
+}
+
+const nodeTypes = { studio: StudioNode }
+const initialNodes: FlowNode[] = [
+  { id: 'prompt', type: 'studio', position: { x: 100, y: 170 }, data: { label: 'Text Prompt', detail: 'INPUT · TEXT', prompt: 'A cinematic rainy street in Lagos at night', tone: 'text' } },
+  { id: 'enhance', type: 'studio', position: { x: 390, y: 170 }, data: { label: 'Prompt Refiner', detail: 'TEXT · TRANSFORM', prompt: 'Add atmosphere, lighting and lens detail' } },
+  { id: 'preview', type: 'studio', position: { x: 680, y: 170 }, data: { label: 'Prompt Output', detail: 'OUTPUT · TEXT', result: 'Ready to connect a generation provider', tone: 'output' } },
+]
+const initialEdges = [
+  { id: 'e1', source: 'prompt', sourceHandle: null, target: 'enhance', targetHandle: null, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } },
+  { id: 'e2', source: 'enhance', sourceHandle: null, target: 'preview', targetHandle: null, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } },
+]
+
+export default function App() {
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
+  const [selected, setSelected] = useState<string | null>('prompt')
+  const [running, setRunning] = useState(false)
+  const [workflowName, setWorkflowName] = useState('Untitled workflow')
+  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
+  const selectedNode = useMemo(() => nodes.find(n => n.id === selected), [nodes, selected])
+
+  useState(() => {
+    fetch('http://localhost:8000/health').then(r => r.ok ? setApiStatus('online') : setApiStatus('offline')).catch(() => setApiStatus('offline'))
+  })
+
+  const onConnect = useCallback((connection: Connection) => setEdges(current => addEdge({ ...connection, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } }, current)), [setEdges])
+  const addNode = (tone: string, label: string, detail: string) => {
+    const id = crypto.randomUUID()
+    setNodes(current => [...current, { id, type: 'studio', position: { x: 250 + current.length * 28, y: 330 + current.length * 18 }, data: { label, detail, tone, prompt: tone === 'text' ? 'Write your prompt…' : undefined } }])
+    setSelected(id)
+  }
+  const run = async () => {
+    setRunning(true)
+    try {
+      const payload = {
+        workflow: {
+          id: 'canvas-workflow', name: workflowName,
+          nodes: nodes.map(n => ({ id: n.id, type: n.data.tone === 'text' ? 'text.prompt' : n.data.tone === 'output' ? 'text.preview' : 'text.uppercase', position: n.position, data: { prompt: n.data.prompt ?? '', text: n.data.prompt ?? '' } })),
+          edges: edges.map(e => ({ id: e.id, source: e.source, source_handle: 'text', target: e.target, target_handle: 'text' }))
+        }
+      }
+      const response = await fetch('http://localhost:8000/api/workflows/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      if (!response.ok) throw new Error(await response.text())
+      const result = await response.json()
+      const final = [...result.events].reverse().find((event: { status: string; outputs?: { text?: string } }) => event.status === 'node_completed' && event.outputs?.text)
+      if (final) setNodes(current => current.map(n => n.id === 'preview' ? { ...n, data: { ...n.data, result: final.outputs.text } } : n))
+    } catch (error) {
+      window.alert(`Workflow run failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally { setRunning(false) }
+  }
+  const save = () => {
+    const file = new Blob([JSON.stringify({ name: workflowName, nodes, edges }, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(file)
+    const a = document.createElement('a'); a.href = url; a.download = 'flowvibe-workflow.json'; a.click(); URL.revokeObjectURL(url)
+  }
+
+  return <main className="app-shell">
+    <header className="topbar">
+      <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flow<span className="brand-accent">vibe</span></span><span className="version">BETA</span></div>
+      <div className="project-name"><input value={workflowName} onChange={e => setWorkflowName(e.target.value)} aria-label="Workflow name"/><ChevronDown size={14}/></div>
+      <div className="top-actions"><span className={`connection ${apiStatus}`}><i/> API {apiStatus}</span><button className="quiet-btn" onClick={save}><Save size={15}/> Export</button><button className="run-btn" onClick={run} disabled={running}><Play size={14} fill="currentColor"/>{running ? 'Running…' : 'Run workflow'}</button></div>
+    </header>
+    <div className="workspace">
+      <aside className="sidebar">
+        <div className="side-label">WORKSPACE</div>
+        <button className="side-item active"><Workflow size={16}/> Canvas</button>
+        <button className="side-item"><Boxes size={16}/> Node library <span className="side-count">3</span></button>
+        <button className="side-item"><Cloud size={16}/> Assets</button>
+        <div className="side-divider"/>
+        <div className="side-label">ADD NODES <span>+</span></div>
+        <button className="library-item" onClick={() => addNode('text', 'Text Prompt', 'INPUT · TEXT')}><span className="library-icon purple"><Type size={15}/></span><span><b>Text Prompt</b><small>Start with an idea</small></span><Plus size={14}/></button>
+        <button className="library-item" onClick={() => addNode('transform', 'Prompt Refiner', 'TEXT · TRANSFORM')}><span className="library-icon blue"><Braces size={15}/></span><span><b>Prompt Refiner</b><small>Transform text</small></span><Plus size={14}/></button>
+        <button className="library-item" onClick={() => addNode('output', 'Image Output', 'OUTPUT · IMAGE')}><span className="library-icon orange"><Image size={15}/></span><span><b>Image Output</b><small>Preview generated media</small></span><Plus size={14}/></button>
+        <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><span><b>Need a hand?</b><small>Explore the workflow guide</small></span></div><div className="user-row"><div className="avatar">F</div><span>FlowVibe Studio<small>Local workspace</small></span><Settings2 size={16}/></div></div>
+      </aside>
+      <section className="canvas-area">
+        <div className="canvas-toolbar"><div><span className="canvas-breadcrumb">WORKFLOWS</span><span className="slash">/</span><b>{workflowName}</b></div><div className="canvas-tools"><span><span className="live-dot"/> {nodes.length} nodes</span><button onClick={() => addNode('text', 'Text Prompt', 'INPUT · TEXT')}><Plus size={14}/> Add node</button></div></div>
+        <div className="canvas"><ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeClick={(_, node) => setSelected(node.id)} nodeTypes={nodeTypes} fitView minZoom={0.2} maxZoom={1.8} snapToGrid snapGrid={[16,16]}><Background color="#34364b" gap={24} size={1}/><Controls/><MiniMap nodeColor="#8274e8" maskColor="rgba(8,10,18,.7)"/></ReactFlow><div className="canvas-hint"><Activity size={13}/> Drag nodes · Connect ports · Scroll to zoom</div></div>
+        <div className="bottom-panel"><div className="panel-tabs"><b>Execution</b><span>Workflow JSON</span><span>Console</span><span className="panel-spacer"/><span className="panel-muted">Local session</span></div><div className="execution-row"><span className="execution-icon"><Cpu size={16}/></span><span><b>{running ? 'Executing workflow' : 'Ready to execute'}</b><small>{running ? 'Sending graph to the local API…' : 'Run your graph to see node-by-node progress here.'}</small></span><span className="panel-spacer"/><span className="status-pill">{running ? 'RUNNING' : 'IDLE'}</span></div></div>
+      </section>
+      <aside className="inspector"><div className="inspector-head"><span>PROPERTIES</span><Settings2 size={15}/></div>{selectedNode ? <><div className="selected-title"><span className="selected-glyph"><Sparkles size={17}/></span><span><b>{selectedNode.data.label}</b><small>Node settings</small></span></div><label className="field-label">NODE NAME</label><input className="field-input" value={selectedNode.data.label} onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, label: e.target.value } } : n))}/><label className="field-label">PROMPT / CONTENT</label><textarea className="field-textarea" value={selectedNode.data.prompt ?? ''} placeholder="Enter node content…" onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, prompt: e.target.value } } : n))}/><div className="inspector-note"><Sparkles size={15}/><span>Generation nodes will become available when a local or hosted model provider is connected.</span></div></> : <p className="empty-inspector">Select a node to edit its properties.</p>}</aside>
+    </div>
+  </main>
+}

@@ -44,6 +44,7 @@ export default function App() {
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false)
   const importInput = useRef<HTMLInputElement>(null)
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
+  const [comfyStatus, setComfyStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   const selectedNode = useMemo(() => nodes.find(n => n.id === selected), [nodes, selected])
 
   useEffect(() => {
@@ -68,6 +69,11 @@ export default function App() {
   useEffect(() => {
     const apiUrl = import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'
     fetch(`${apiUrl}/health`).then(r => r.ok ? setApiStatus('online') : setApiStatus('offline')).catch(() => setApiStatus('offline'))
+    fetch(`${apiUrl}/api/providers`).then(async response => {
+      if (!response.ok) throw new Error('Provider status unavailable')
+      const providers = await response.json() as Array<{ id: string; online?: boolean }>
+      setComfyStatus(providers.find(provider => provider.id === 'comfyui')?.online ? 'online' : 'offline')
+    }).catch(() => setComfyStatus('offline'))
   }, [])
 
   const onConnect = useCallback((connection: Connection) => setEdges(current => addEdge({ ...connection, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } }, current)), [setEdges])
@@ -147,7 +153,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Workflow size={19}/></div><span>flow<span className="brand-accent">vibe</span></span><span className="version">BETA</span></div>
       <div className="project-name"><input value={workflowName} onChange={e => setWorkflowName(e.target.value)} aria-label="Workflow name"/><ChevronDown size={14}/></div>
-      <div className="top-actions"><span className={`connection ${apiStatus}`}><i/> API {apiStatus}</span><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e => void loadWorkflow(e.target.files?.[0])}/><button className="quiet-btn" onClick={() => importInput.current?.click()}><Upload size={15}/> Import</button><button className="quiet-btn" onClick={save}><Save size={15}/> Export</button><button className="run-btn" onClick={run} disabled={running}><Play size={14} fill="currentColor"/>{running ? 'Running…' : 'Run workflow'}</button></div>
+      <div className="top-actions"><span className={`connection ${apiStatus}`}><i/> API {apiStatus}</span><span className={`connection ${comfyStatus}`}><i/> ComfyUI {comfyStatus}</span><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e => void loadWorkflow(e.target.files?.[0])}/><button className="quiet-btn" onClick={() => importInput.current?.click()}><Upload size={15}/> Import</button><button className="quiet-btn" onClick={save}><Save size={15}/> Export</button><button className="run-btn" onClick={run} disabled={running}><Play size={14} fill="currentColor"/>{running ? 'Running…' : 'Run workflow'}</button></div>
     </header>
     <div className="workspace">
       <aside className="sidebar">
@@ -168,7 +174,7 @@ export default function App() {
         <div className="canvas"><ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeClick={(_, node) => setSelected(node.id)} nodeTypes={nodeTypes} fitView minZoom={0.2} maxZoom={1.8} snapToGrid snapGrid={[16,16]}><Background color="#34364b" gap={24} size={1}/><Controls/><MiniMap nodeColor="#8274e8" maskColor="rgba(8,10,18,.7)"/></ReactFlow><div className="canvas-hint"><Activity size={13}/> Drag nodes · Connect ports · Scroll to zoom</div></div>
         <div className="bottom-panel"><div className="panel-tabs"><b>Execution</b><span>Workflow JSON</span><span>Console</span><span className="panel-spacer"/><span className="panel-muted">Local session</span></div><div className="execution-row"><span className="execution-icon"><Cpu size={16}/></span><span><b>{running ? 'Executing workflow' : 'Ready to execute'}</b><small>{runMessage}</small></span><span className="panel-spacer"/><span className="status-pill">{running ? `${runProgress}%` : runProgress === 100 ? 'DONE' : 'IDLE'}</span></div></div>
       </section>
-      <aside className="inspector"><div className="inspector-head"><span>PROPERTIES</span><Settings2 size={15}/></div>{selectedNode ? <><div className="selected-title"><span className="selected-glyph"><Sparkles size={17}/></span><span><b>{selectedNode.data.label}</b><small>Node settings</small></span></div><label className="field-label">NODE NAME</label><input className="field-input" value={selectedNode.data.label} onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, label: e.target.value } } : n))}/><label className="field-label">PROMPT / CONTENT</label><textarea className="field-textarea" value={selectedNode.data.prompt ?? ''} placeholder="Enter node content…" onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, prompt: e.target.value } } : n))}/><div className="inspector-note"><Sparkles size={15}/><span>Generation nodes will become available when a local or hosted model provider is connected.</span></div></> : <p className="empty-inspector">Select a node to edit its properties.</p>}</aside>
+      <aside className="inspector"><div className="inspector-head"><span>PROPERTIES</span><Settings2 size={15}/></div>{selectedNode ? <><div className="selected-title"><span className="selected-glyph"><Sparkles size={17}/></span><span><b>{selectedNode.data.label}</b><small>Node settings</small></span></div><label className="field-label">NODE NAME</label><input className="field-input" value={selectedNode.data.label} onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, label: e.target.value } } : n))}/><label className="field-label">PROMPT / CONTENT</label><textarea className="field-textarea" value={selectedNode.data.prompt ?? ''} placeholder="Enter node content…" onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, prompt: e.target.value } } : n))}/><div className="inspector-note"><Sparkles size={15}/><span>ComfyUI image nodes require a reachable ComfyUI server and an installed checkpoint model.</span></div></> : <p className="empty-inspector">Select a node to edit its properties.</p>}</aside>
     </div>
   </main>
 }

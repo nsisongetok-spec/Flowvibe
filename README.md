@@ -37,8 +37,19 @@ Frontend: http://localhost:5173
 - Typed workflow and node contracts
 - DAG validation (missing nodes, invalid handles, cycles)
 - Async execution engine with progress events and dependency-aware in-memory caching
-- React Flow canvas with node creation, connections, inspector, and workflow JSON view
-- Local mock/text utility nodes for exercising the execution engine; image/video generation requires a configured provider adapter
+- React Flow canvas with node creation, typed connections, inspector, and workflow JSON export
+- Text utility nodes for exercising the execution engine
+- ComfyUI image-generation adapter using the real ComfyUI `/prompt`, `/history`, and `/view` APIs
+
+## Real image generation with ComfyUI
+1. Start ComfyUI locally and make sure its HTTP server is reachable (default: `http://127.0.0.1:8188`).
+2. Install a checkpoint in ComfyUI's `models/checkpoints` directory.
+3. Set `COMFYUI_BASE_URL` and optionally `COMFYUI_CHECKPOINT` in your backend environment. The default checkpoint name is `v1-5-pruned-emaonly.safetensors`.
+4. Start the backend and frontend.
+5. Add a **Text Prompt** node and a **ComfyUI Image** node, then connect the Text Prompt output to the ComfyUI Image prompt input.
+6. Run the workflow. The image node submits a real ComfyUI graph and returns the generated image URL. If ComfyUI is unavailable or the checkpoint is missing, the node reports an error instead of showing a fabricated image.
+
+The ComfyUI adapter currently targets the standard built-in nodes: CheckpointLoaderSimple, CLIPTextEncode, EmptyLatentImage, KSampler, VAEDecode, and SaveImage. A compatible checkpoint must be installed in ComfyUI.
 
 ## Roadmap
 1. Local image-generation adapter (ComfyUI HTTP/WebSocket)

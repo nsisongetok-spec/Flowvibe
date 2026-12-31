@@ -38,6 +38,8 @@ export default function App() {
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
   const [selected, setSelected] = useState<string | null>('prompt')
   const [running, setRunning] = useState(false)
+  const [runProgress, setRunProgress] = useState(0)
+  const [runMessage, setRunMessage] = useState('Run your graph to see node-by-node progress here.')
   const [workflowName, setWorkflowName] = useState('Untitled workflow')
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   const selectedNode = useMemo(() => nodes.find(n => n.id === selected), [nodes, selected])
@@ -55,6 +57,8 @@ export default function App() {
   }
   const run = async () => {
     setRunning(true)
+    setRunProgress(0)
+    setRunMessage('Starting workflow…')
     try {
       const payload = {
         workflow: {
@@ -63,13 +67,36 @@ export default function App() {
           edges: edges.map(e => ({ id: e.id, source: e.source, source_handle: e.sourceHandle ?? 'text', target: e.target, target_handle: e.targetHandle ?? (nodes.find(n => n.id === e.target)?.data.tone === 'image' ? 'prompt' : 'text') }))
         }
       }
-      const response = await fetch(`${import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'}/api/workflows/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-      if (!response.ok) throw new Error(await response.text())
-      const result = await response.json()
-      const completed = result.events.filter((event: { status: string }) => event.status === 'node_completed')
-      const latest = completed[completed.length - 1] as { node_id: string; outputs?: { text?: string; image_url?: string } } | undefined
-      if (latest?.outputs) setNodes(current => current.map(n => n.id === latest.node_id ? { ...n, data: { ...n.data, result: latest.outputs?.text, imageUrl: latest.outputs?.image_url } } : n))
+      const apiUrl = import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'
+      const response = await fetch(`${apiUrl}/api/workflows/run/stream`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      if (!response.ok || !response.body) throw new Error(await response.text())
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let completed = false
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const messages = buffer.split('\n\n')
+        buffer = messages.pop() ?? ''
+        for (const message of messages) {
+          const line = message.split('\n').find(part => part.startsWith('data: '))
+          if (!line) continue
+          const event = JSON.parse(line.slice(6)) as { status: string; progress: number; message: string; node_id?: string; outputs?: { text?: string; image_url?: string } }
+          setRunProgress(Math.round(event.progress * 100))
+          setRunMessage(event.message || (event.node_id ? `Running node ${event.node_id}…` : event.status))
+          if (event.status === 'node_completed' && event.node_id && event.outputs) {
+            setNodes(current => current.map(n => n.id === event.node_id ? { ...n, data: { ...n.data, result: event.outputs?.text, imageUrl: event.outputs?.image_url } } : n))
+          }
+          if (event.status === 'failed') throw new Error(event.message || 'Workflow execution failed.')
+          if (event.status === 'completed') completed = true
+        }
+      }
+      if (!completed) throw new Error('Workflow stream ended before completion.')
+      setRunMessage('Workflow completed successfully.')
     } catch (error) {
+      setRunMessage(error instanceof Error ? error.message : String(error))
       window.alert(`Workflow run failed: ${error instanceof Error ? error.message : String(error)}`)
     } finally { setRunning(false) }
   }
@@ -102,7 +129,7 @@ export default function App() {
       <section className="canvas-area">
         <div className="canvas-toolbar"><div><span className="canvas-breadcrumb">WORKFLOWS</span><span className="slash">/</span><b>{workflowName}</b></div><div className="canvas-tools"><span><span className="live-dot"/> {nodes.length} nodes</span><button onClick={() => addNode('text', 'Text Prompt', 'INPUT · TEXT')}><Plus size={14}/> Add node</button></div></div>
         <div className="canvas"><ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeClick={(_, node) => setSelected(node.id)} nodeTypes={nodeTypes} fitView minZoom={0.2} maxZoom={1.8} snapToGrid snapGrid={[16,16]}><Background color="#34364b" gap={24} size={1}/><Controls/><MiniMap nodeColor="#8274e8" maskColor="rgba(8,10,18,.7)"/></ReactFlow><div className="canvas-hint"><Activity size={13}/> Drag nodes · Connect ports · Scroll to zoom</div></div>
-        <div className="bottom-panel"><div className="panel-tabs"><b>Execution</b><span>Workflow JSON</span><span>Console</span><span className="panel-spacer"/><span className="panel-muted">Local session</span></div><div className="execution-row"><span className="execution-icon"><Cpu size={16}/></span><span><b>{running ? 'Executing workflow' : 'Ready to execute'}</b><small>{running ? 'Sending graph to the local API…' : 'Run your graph to see node-by-node progress here.'}</small></span><span className="panel-spacer"/><span className="status-pill">{running ? 'RUNNING' : 'IDLE'}</span></div></div>
+        <div className="bottom-panel"><div className="panel-tabs"><b>Execution</b><span>Workflow JSON</span><span>Console</span><span className="panel-spacer"/><span className="panel-muted">Local session</span></div><div className="execution-row"><span className="execution-icon"><Cpu size={16}/></span><span><b>{running ? 'Executing workflow' : 'Ready to execute'}</b><small>{runMessage}</small></span><span className="panel-spacer"/><span className="status-pill">{running ? `${runProgress}%` : runProgress === 100 ? 'DONE' : 'IDLE'}</span></div></div>
       </section>
       <aside className="inspector"><div className="inspector-head"><span>PROPERTIES</span><Settings2 size={15}/></div>{selectedNode ? <><div className="selected-title"><span className="selected-glyph"><Sparkles size={17}/></span><span><b>{selectedNode.data.label}</b><small>Node settings</small></span></div><label className="field-label">NODE NAME</label><input className="field-input" value={selectedNode.data.label} onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, label: e.target.value } } : n))}/><label className="field-label">PROMPT / CONTENT</label><textarea className="field-textarea" value={selectedNode.data.prompt ?? ''} placeholder="Enter node content…" onChange={e => setNodes(current => current.map(n => n.id === selectedNode.id ? { ...n, data: { ...n.data, prompt: e.target.value } } : n))}/><div className="inspector-note"><Sparkles size={15}/><span>Generation nodes will become available when a local or hosted model provider is connected.</span></div></> : <p className="empty-inspector">Select a node to edit its properties.</p>}</aside>
     </div>

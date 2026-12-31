@@ -60,6 +60,16 @@ The ComfyUI adapter currently targets the standard built-in nodes: CheckpointLoa
 
 Seedance 2.6 Flash supports 4–30 second clips and dialogue in quoted text, with generated lip movement and audio. Generation is a paid Replicate API operation; check the current model pricing before running. If the token is missing or the provider fails, FlowVibe reports the error rather than displaying a placeholder video.
 
+## Generate and retrieve the 2027 demo MP4
+The repository includes a manual GitHub Actions job that generates the actual 30-second video and uploads it as an artifact—no mock video is used.
+
+1. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
+2. Name the secret `REPLICATE_API_TOKEN` and paste your Replicate API token. Do not paste the token into chat, source code, or a committed `.env` file.
+3. Open **Actions → Generate 2027 Demo Video → Run workflow**.
+4. When the run succeeds, open the run summary and download the `flowvibe-2027-demo-video` artifact. It contains `flowvibe-2027-demo.mp4`.
+
+This run uses paid Replicate generation. It requests a 30-second, 720p, 16:9 clip with generated speech/audio and dialogue lip-sync. You control whether to start the paid run by manually triggering the workflow.
+
 ## Workflow files and local autosave
 - Use **Export** to download a portable JSON workflow file.
 - Use **Import** to restore a previously exported FlowVibe workflow.

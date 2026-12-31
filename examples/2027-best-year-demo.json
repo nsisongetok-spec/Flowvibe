@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "flowvibe-2027-demo",
+  "name": "2027 — Best Year of My Life",
+  "nodes": [
+    {
+      "id": "prompt",
+      "type": "studio",
+      "position": {
+        "x": 100,
+        "y": 180
+      },
+      "data": {
+        "label": "Video Production Prompt",
+        "detail": "INPUT · TEXT",
+        "tone": "text",
+        "prompt": "Create a polished, photorealistic 30-second cinematic talking-head video. A confident Nigerian man in his early 30s, smart-casual outfit, stands in a tasteful modern living room with soft warm daylight. Medium close-up, eye-level camera, natural skin texture, authentic facial expression, subtle hand gestures, steady camera, shallow depth of field. He looks directly into the lens and clearly says in a warm, optimistic Nigerian English male voice: \"2027 will be the best year of my life.\" Keep the delivery sincere and uplifting, with natural synchronized lip movement. Add only subtle room ambience; no subtitles, no on-screen text, no logos."
+      }
+    },
+    {
+      "id": "video",
+      "type": "studio",
+      "position": {
+        "x": 470,
+        "y": 180
+      },
+      "data": {
+        "label": "Replicate Video",
+        "detail": "GENERATION · VIDEO",
+        "tone": "video",
+        "prompt": "",
+        "duration": 30,
+        "resolution": "720p",
+        "aspect_ratio": "16:9",
+        "generate_audio": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "prompt-to-video",
+      "source": "prompt",
+      "sourceHandle": "text",
+      "target": "video",
+      "targetHandle": "prompt",
+      "animated": true,
+      "style": {
+        "stroke": "#8b7cff",
+        "strokeWidth": 2
+      }
+    }
+  ]
+}

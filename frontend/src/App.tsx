@@ -29,8 +29,8 @@ const initialNodes: FlowNode[] = [
   { id: 'preview', type: 'studio', position: { x: 680, y: 170 }, data: { label: 'Prompt Output', detail: 'OUTPUT · TEXT', result: 'Ready to connect a generation provider', tone: 'output' } },
 ]
 const initialEdges = [
-  { id: 'e1', source: 'prompt', sourceHandle: null, target: 'enhance', targetHandle: null, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } },
-  { id: 'e2', source: 'enhance', sourceHandle: null, target: 'preview', targetHandle: null, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } },
+  { id: 'e1', source: 'prompt', sourceHandle: 'text', target: 'enhance', targetHandle: 'text', animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } },
+  { id: 'e2', source: 'enhance', sourceHandle: 'text', target: 'preview', targetHandle: 'text', animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } },
 ]
 
 export default function App() {

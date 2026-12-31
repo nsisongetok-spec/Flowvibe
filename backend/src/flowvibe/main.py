@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .engine import WorkflowEngine, validate_workflow
 from .models import RunRequest, Workflow
@@ -18,6 +18,13 @@ async def health() -> dict[str, str]:
 @app.get("/api/nodes")
 async def list_nodes() -> list[dict]:
     return [definition.model_dump() for definition in registry.definitions.values()]
+
+
+@app.get("/api/providers")
+async def list_providers():
+    import os
+    configured = bool(os.getenv("COMFYUI_BASE_URL"))
+    return [{"id": "comfyui", "label": "ComfyUI", "configured": configured, "base_url": os.getenv("COMFYUI_BASE_URL", "http://127.0.0.1:8188")}]
 
 
 @app.post("/api/workflows/validate")

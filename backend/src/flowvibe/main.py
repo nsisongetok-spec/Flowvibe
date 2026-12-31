@@ -38,7 +38,10 @@ async def list_providers():
             online = True
     except httpx.HTTPError as exc:
         error = str(exc)
-    return [{"id": "comfyui", "label": "ComfyUI", "configured": configured, "online": online, "base_url": base_url, "error": error}]
+    return [
+        {"id": "comfyui", "label": "ComfyUI", "configured": configured, "online": online, "base_url": base_url, "error": error},
+        {"id": "replicate", "label": "Replicate", "configured": bool(os.getenv("REPLICATE_API_TOKEN")), "model": "bytedance/seedance-2.6-flash"},
+    ]
 
 
 @app.post("/api/workflows/validate")

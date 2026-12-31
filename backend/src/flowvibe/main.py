@@ -1,0 +1,33 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from .engine import WorkflowEngine, validate_workflow
+from .models import RunRequest, Workflow
+from .nodes import build_registry
+
+registry = build_registry()
+engine = WorkflowEngine(registry)
+app = FastAPI(title="FlowVibe API", version="0.1.0", description="Visual AI workflow orchestration API")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok", "service": "flowvibe-api"}
+
+
+@app.get("/api/nodes")
+async def list_nodes() -> list[dict]:
+    return [definition.model_dump() for definition in registry.definitions.values()]
+
+
+@app.post("/api/workflows/validate")
+async def validate(workflow: Workflow):
+    return validate_workflow(workflow, registry)
+
+
+@app.post("/api/workflows/run")
+async def run_workflow(request: RunRequest):
+    events = []
+    async for event in engine.run(request.workflow):
+        events.append(event.model_dump())
+    return {"events": events}

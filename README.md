@@ -36,7 +36,7 @@ Frontend: http://localhost:5173
 - Typed workflow and node contracts
 - DAG validation (missing nodes, invalid handles, cycles)
 - Async execution engine with streamed Server-Sent Events (SSE) progress and dependency-aware in-memory caching
-- React Flow canvas with node creation, typed connections, inspector, and workflow JSON export
+- React Flow canvas with node creation, typed connections, inspector, JSON import/export, and browser-local autosave
 - Text utility nodes for exercising the execution engine
 - ComfyUI image-generation adapter using the real ComfyUI `/prompt`, `/history`, and `/view` APIs
 
@@ -50,13 +50,17 @@ Frontend: http://localhost:5173
 
 The ComfyUI adapter currently targets the standard built-in nodes: CheckpointLoaderSimple, CLIPTextEncode, EmptyLatentImage, KSampler, VAEDecode, and SaveImage. A compatible checkpoint must be installed in ComfyUI.
 
+## Workflow files and local autosave
+- Use **Export** to download a portable JSON workflow file.
+- Use **Import** to restore a previously exported FlowVibe workflow.
+- The current canvas is also autosaved in the browser's local storage. This is per-browser/per-device and is not cloud sync; clearing browser site data removes the local copy. Export important workflows for backup or transfer.
+
 ## Roadmap
-1. Local image-generation adapter (ComfyUI HTTP/WebSocket)
-2. Hosted GPU adapters (Modal, RunPod, Replicate)
-3. Durable workflow/run persistence and shareable workflow URLs
-4. Form Mode and advanced node settings
-5. Sandboxed custom-node workers and resource limits
-6. Audio/video provider integration and end-to-end media tests
+1. Hosted GPU adapters (Modal, RunPod, Replicate)
+2. Durable server-side workflow/run persistence and shareable workflow URLs
+3. Form Mode and advanced node settings
+4. Sandboxed custom-node workers and resource limits
+5. Audio/video provider integration, lip-sync, and end-to-end media tests
 
 ## Security
 Custom nodes are not arbitrary trusted Python plugins. Any future custom-node worker must run in an isolated process/container with resource limits and an explicit allowlist. Do not expose the API publicly without authentication and deployment hardening.

@@ -55,7 +55,7 @@ The ComfyUI adapter currently targets the standard built-in nodes: CheckpointLoa
 1. Create a Replicate account and generate an API token.
 2. Set `REPLICATE_API_TOKEN` in the backend environment. Keep this token on the server; never put it in frontend variables or commit it to Git.
 3. Restart the backend. The provider status endpoint reports whether the token is configured.
-4. Add a **Text Prompt** node and a **Replicate Video** node, then connect the text output to the video prompt input, or enter the full production prompt directly in the video node.
+4. Import the ready-made [2027 demo workflow](examples/2027-best-year-demo.json), or add a **Text Prompt** node and a **Replicate Video** node and connect them.
 5. Run the workflow. FlowVibe submits a real prediction to `bytedance/seedance-2.6-flash`, waits for completion, and displays the returned MP4 in the video node. The node defaults to 30 seconds, 720p, 16:9, with synchronized generated audio enabled.
 
 Seedance 2.6 Flash supports 4–30 second clips and dialogue in quoted text, with generated lip movement and audio. Generation is a paid Replicate API operation; check the current model pricing before running. If the token is missing or the provider fails, FlowVibe reports the error rather than displaying a placeholder video.

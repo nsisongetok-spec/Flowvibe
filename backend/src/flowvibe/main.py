@@ -25,8 +25,20 @@ async def list_nodes() -> list[dict]:
 @app.get("/api/providers")
 async def list_providers():
     import os
+    import httpx
+
+    base_url = os.getenv("COMFYUI_BASE_URL", "http://127.0.0.1:8188").rstrip("/")
     configured = bool(os.getenv("COMFYUI_BASE_URL"))
-    return [{"id": "comfyui", "label": "ComfyUI", "configured": configured, "base_url": os.getenv("COMFYUI_BASE_URL", "http://127.0.0.1:8188")}]
+    online = False
+    error = None
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            response = await client.get(f"{base_url}/system_stats")
+            response.raise_for_status()
+            online = True
+    except httpx.HTTPError as exc:
+        error = str(exc)
+    return [{"id": "comfyui", "label": "ComfyUI", "configured": configured, "online": online, "base_url": base_url, "error": error}]
 
 
 @app.post("/api/workflows/validate")

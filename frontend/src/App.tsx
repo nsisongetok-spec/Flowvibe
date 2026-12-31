@@ -6,18 +6,19 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Activity, Boxes, Braces, ChevronDown, CircleHelp, Cloud, Cpu, FilePlus2, Image, Play, Plus, Save, Settings2, Sparkles, Type, Workflow } from 'lucide-react'
 
-type FlowData = { label: string; detail?: string; prompt?: string; result?: string; tone?: string }
+type FlowData = { label: string; detail?: string; prompt?: string; result?: string; imageUrl?: string; tone?: string }
 type FlowNode = Node<FlowData>
 
 function StudioNode({ data, selected }: NodeProps<FlowNode>) {
   const Icon = data.tone === 'output' ? Image : data.tone === 'text' ? Type : Sparkles
   return <div className={`flow-node ${selected ? 'selected' : ''}`}>
-    <Handle type="target" position={Position.Left} className="port" />
+    {data.tone !== 'text' && <Handle type="target" position={Position.Left} id={data.tone === 'image' ? 'prompt' : 'text'} className="port" />}
     <div className="node-heading"><span className="node-icon"><Icon size={15}/></span><span>{data.label}</span><span className="node-menu">···</span></div>
     <div className="node-detail">{data.detail}</div>
     {data.prompt && <div className="node-prompt">{data.prompt}</div>}
     {data.result && <div className="node-result">{data.result}</div>}
-    <Handle type="source" position={Position.Right} className="port" />
+    {data.imageUrl && <img className="node-image-preview" src={data.imageUrl} alt="Generated image preview" />}
+    {data.tone !== 'output' && <Handle type="source" position={Position.Right} id={data.tone === 'image' ? 'image' : 'text'} className="port" />}
   </div>
 }
 
@@ -58,15 +59,16 @@ export default function App() {
       const payload = {
         workflow: {
           id: 'canvas-workflow', name: workflowName,
-          nodes: nodes.map(n => ({ id: n.id, type: n.data.tone === 'text' ? 'text.prompt' : n.data.tone === 'output' ? 'text.preview' : 'text.uppercase', position: n.position, data: { prompt: n.data.prompt ?? '', text: n.data.prompt ?? '' } })),
-          edges: edges.map(e => ({ id: e.id, source: e.source, source_handle: 'text', target: e.target, target_handle: 'text' }))
+          nodes: nodes.map(n => ({ id: n.id, type: n.data.tone === 'text' ? 'text.prompt' : n.data.tone === 'output' ? 'text.preview' : n.data.tone === 'image' ? 'image.comfyui' : 'text.uppercase', position: n.position, data: { prompt: n.data.prompt ?? '', text: n.data.prompt ?? '', width: 1024, height: 1024, steps: 25 } })),
+          edges: edges.map(e => ({ id: e.id, source: e.source, source_handle: e.sourceHandle ?? 'text', target: e.target, target_handle: e.targetHandle ?? (nodes.find(n => n.id === e.target)?.data.tone === 'image' ? 'prompt' : 'text') }))
         }
       }
       const response = await fetch(`${import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'}/api/workflows/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       if (!response.ok) throw new Error(await response.text())
       const result = await response.json()
-      const final = [...result.events].reverse().find((event: { status: string; outputs?: { text?: string } }) => event.status === 'node_completed' && event.outputs?.text)
-      if (final) setNodes(current => current.map(n => n.id === 'preview' ? { ...n, data: { ...n.data, result: final.outputs.text } } : n))
+      const completed = result.events.filter((event: { status: string }) => event.status === 'node_completed')
+      const latest = completed[completed.length - 1] as { node_id: string; outputs?: { text?: string; image_url?: string } } | undefined
+      if (latest?.outputs) setNodes(current => current.map(n => n.id === latest.node_id ? { ...n, data: { ...n.data, result: latest.outputs?.text, imageUrl: latest.outputs?.image_url } } : n))
     } catch (error) {
       window.alert(`Workflow run failed: ${error instanceof Error ? error.message : String(error)}`)
     } finally { setRunning(false) }
@@ -93,7 +95,8 @@ export default function App() {
         <div className="side-label">ADD NODES <span>+</span></div>
         <button className="library-item" onClick={() => addNode('text', 'Text Prompt', 'INPUT · TEXT')}><span className="library-icon purple"><Type size={15}/></span><span><b>Text Prompt</b><small>Start with an idea</small></span><Plus size={14}/></button>
         <button className="library-item" onClick={() => addNode('transform', 'Prompt Refiner', 'TEXT · TRANSFORM')}><span className="library-icon blue"><Braces size={15}/></span><span><b>Prompt Refiner</b><small>Transform text</small></span><Plus size={14}/></button>
-        <button className="library-item" onClick={() => addNode('output', 'Image Output', 'OUTPUT · IMAGE')}><span className="library-icon orange"><Image size={15}/></span><span><b>Image Output</b><small>Preview generated media</small></span><Plus size={14}/></button>
+        <button className="library-item" onClick={() => addNode('image', 'ComfyUI Image', 'GENERATION · IMAGE')}><span className="library-icon orange"><Image size={15}/></span><span><b>ComfyUI Image</b><small>Generate with local ComfyUI</small></span><Plus size={14}/></button>
+        <button className="library-item" onClick={() => addNode('output', 'Text Output', 'OUTPUT · TEXT')}><span className="library-icon blue"><Braces size={15}/></span><span><b>Text Output</b><small>Preview text results</small></span><Plus size={14}/></button>
         <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><span><b>Need a hand?</b><small>Explore the workflow guide</small></span></div><div className="user-row"><div className="avatar">F</div><span>FlowVibe Studio<small>Local workspace</small></span><Settings2 size={16}/></div></div>
       </aside>
       <section className="canvas-area">

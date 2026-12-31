@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+import json
 from .engine import WorkflowEngine, validate_workflow
 from .models import RunRequest, Workflow
 from .nodes import build_registry
@@ -38,3 +40,15 @@ async def run_workflow(request: RunRequest):
     async for event in engine.run(request.workflow):
         events.append(event.model_dump())
     return {"events": events}
+
+
+@app.post("/api/workflows/run/stream")
+async def stream_workflow(request: RunRequest):
+    async def events():
+        async for event in engine.run(request.workflow):
+            yield f"data: {json.dumps(event.model_dump())}\\n\\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+    })

@@ -1,0 +1,14 @@
+{
+  "id": "sample-text-pipeline",
+  "name": "Text pipeline",
+  "version": 1,
+  "nodes": [
+    {"id": "prompt", "type": "text.prompt", "position": {"x": 80, "y": 120}, "data": {"prompt": "A quiet rainy evening in Port Harcourt"}},
+    {"id": "uppercase", "type": "text.uppercase", "position": {"x": 360, "y": 120}, "data": {}},
+    {"id": "preview", "type": "text.preview", "position": {"x": 640, "y": 120}, "data": {}}
+  ],
+  "edges": [
+    {"id": "edge-prompt-uppercase", "source": "prompt", "source_handle": "text", "target": "uppercase", "target_handle": "text"},
+    {"id": "edge-uppercase-preview", "source": "uppercase", "source_handle": "text", "target": "preview", "target_handle": "text"}
+  ]
+}

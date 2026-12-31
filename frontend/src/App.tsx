@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ReactFlow, Background, Controls, MiniMap, addEdge, useEdgesState, useNodesState,
   Handle, Position, type Connection, type NodeProps, type Node
@@ -41,9 +41,10 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   const selectedNode = useMemo(() => nodes.find(n => n.id === selected), [nodes, selected])
 
-  useState(() => {
-    fetch('http://localhost:8000/health').then(r => r.ok ? setApiStatus('online') : setApiStatus('offline')).catch(() => setApiStatus('offline'))
-  })
+  useEffect(() => {
+    const apiUrl = import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'
+    fetch(`${apiUrl}/health`).then(r => r.ok ? setApiStatus('online') : setApiStatus('offline')).catch(() => setApiStatus('offline'))
+  }, [])
 
   const onConnect = useCallback((connection: Connection) => setEdges(current => addEdge({ ...connection, animated: true, style: { stroke: '#8b7cff', strokeWidth: 2 } }, current)), [setEdges])
   const addNode = (tone: string, label: string, detail: string) => {
@@ -61,7 +62,7 @@ export default function App() {
           edges: edges.map(e => ({ id: e.id, source: e.source, source_handle: 'text', target: e.target, target_handle: 'text' }))
         }
       }
-      const response = await fetch('http://localhost:8000/api/workflows/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      const response = await fetch(`${import.meta.env.VITE_FLOWVIBE_API_URL ?? 'http://localhost:8000'}/api/workflows/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       if (!response.ok) throw new Error(await response.text())
       const result = await response.json()
       const final = [...result.events].reverse().find((event: { status: string; outputs?: { text?: string } }) => event.status === 'node_completed' && event.outputs?.text)
